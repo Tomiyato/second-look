@@ -12,7 +12,9 @@
  *          createIssue({projectKey, issueTypeId, summary, description, labels}) -> {id, key}
  *          addComment(idOrKey, adfDoc), addLabels(idOrKey, labels)
  */
-import { DEMO_COHORTS, DEMO_ALARM, DEMO_LABEL } from './demoData.js';
+import {
+  DEMO_COHORTS, DEMO_ALARM, DEMO_LABEL, SIMULATED_INCUBATORS, simulatedAlarm,
+} from './demoData.js';
 import { validateAlarm, matchCohorts, incidentId } from './incidents.js';
 import {
   panelModel, projectRow, applyDecision, applyOutcome, applyIncident, DISCLAIMER,
@@ -166,6 +168,22 @@ export async function loadDemoData({ store, jira }, projectKey, accountId, nowIs
  * during the alarm. Flags never change scores. Re-sending the same event
  * creates nothing new but flags cohorts that were added since.
  */
+/** In-app stand-in for the web trigger, so a reviewer can try Function 2 without the CLI. */
+export async function simulateAlarm({ store, jira }, projectKey, incubatorId, nowMs, nowIso) {
+  if (!PROJECT_KEY_RE.test(projectKey || '')) return { ok: false, errors: ['This action only works inside a project.'] };
+  if (!SIMULATED_INCUBATORS.includes(incubatorId)) return { ok: false, errors: ['Choose incubator I1, I2 or I3.'] };
+  const v = validateAlarm(simulatedAlarm(incubatorId, nowMs));
+  if (!v.ok) return { ok: false, errors: v.errors.map((e) => `${e.field}: ${e.message}`) };
+  await store.putSetting(SETTING_INCIDENT_PROJECT, (await store.getSetting(SETTING_INCIDENT_PROJECT)) || projectKey);
+  const r = await processAlarm({ store, jira }, v.alarm, { projectKey, source: 'simulated', nowIso });
+  return {
+    ok: true,
+    duplicate: r.duplicate,
+    checkIssueKey: r.incident.checkIssueKey,
+    flagged: r.flagged,
+  };
+}
+
 export async function processAlarm({ store, jira }, alarm, { projectKey, source, nowIso }) {
   const id = incidentId(alarm);
   const matched = matchCohorts(alarm, await store.listCohorts());

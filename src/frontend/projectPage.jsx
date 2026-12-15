@@ -63,7 +63,7 @@ function incidentRows(incidents) {
       { key: 'window', content: `${formatTime(i.start)} to ${formatTime(i.end)}` },
       { key: 'check', content: i.checkIssueKey ? <Link href={`/browse/${i.checkIssueKey}`}>{i.checkIssueKey}</Link> : '—' },
       { key: 'cohorts', content: i.matchedCodes.length ? i.matchedCodes.join(', ') : 'none' },
-      { key: 'source', content: i.source === 'demo' ? 'demo data' : 'web trigger' },
+      { key: 'source', content: i.source === 'demo' ? 'demo data' : i.source === 'simulated' ? 'simulated in app' : 'web trigger' },
     ],
   }));
 }
@@ -73,6 +73,8 @@ function App() {
   const [errors, setErrors] = useState(null);
   const [loading, setLoading] = useState(false);
   const [demoResult, setDemoResult] = useState(null);
+  const [alarmResult, setAlarmResult] = useState(null);
+  const [alarming, setAlarming] = useState(false);
 
   const refresh = async () => {
     const r = await invoke('getProjectOverview');
@@ -99,6 +101,22 @@ function App() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const simulate = async (incubatorId) => {
+    setAlarming(true);
+    setAlarmResult(null);
+    try {
+      const r = await invoke('simulateAlarm', { incubatorId });
+      if (r?.ok) {
+        setAlarmResult({ incubatorId, ...r });
+        await refresh();
+      } else {
+        setErrors(r?.errors || ['The simulated alarm failed.']);
+      }
+    } finally {
+      setAlarming(false);
     }
   };
 
@@ -156,6 +174,21 @@ function App() {
             {data.incidents.length > 0
               ? <DynamicTable head={INCIDENT_HEAD} rows={incidentRows(data.incidents)} />
               : <Text>No incidents recorded for this project.</Text>}
+            <Inline space="space.100" alignBlock="center">
+              <Text weight="bold">Simulate a temperature alarm (38.2 °C, 3 min) in incubator:</Text>
+              {['I1', 'I2', 'I3'].map((id) => (
+                <Button key={id} onClick={() => simulate(id)} isDisabled={alarming}>{id}</Button>
+              ))}
+            </Inline>
+            {alarmResult && (
+              <SectionMessage appearance="success" title={`Alarm in ${alarmResult.incubatorId} recorded`}>
+                <Text>
+                  Check work item {alarmResult.checkIssueKey || 'created'}; cohorts flagged:{' '}
+                  {alarmResult.flagged.length ? alarmResult.flagged.join(', ') : 'none (load the demo data first)'}.
+                  The flag is information only and changes no score.
+                </Text>
+              </SectionMessage>
+            )}
             <Text>
               New alarms from the web trigger create their check work items in project{' '}
               {data.incidentProjectKey || '(not set yet: loading demo data sets it to this project)'}.

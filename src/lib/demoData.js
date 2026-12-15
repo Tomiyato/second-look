@@ -70,4 +70,17 @@ export const DEMO_ALARM = Object.freeze({
   end: '2026-12-10T10:12:30Z',
 });
 
+export const SIMULATED_INCUBATORS = Object.freeze(['I1', 'I2', 'I3']);
+
+/**
+ * A new temperature fault (38.2 C for 3 minutes) inside the demo culture
+ * window, with a different time on every call so each press is a new event.
+ * Same event as tools/alarm.mjs sends.
+ */
+export function simulatedAlarm(incubatorId, nowMs) {
+  const start = new Date(Date.UTC(2026, 11, 11, 8, 0, 0) + (Math.floor(nowMs / 1000) % 86400) * 1000);
+  const end = new Date(start.getTime() + 3 * 60 * 1000);
+  return { incubatorId, quantity: 'temperature', value: 38.2, start: start.toISOString(), end: end.toISOString() };
+}
+
 export const DEMO_LABEL = 'second-look-demo';

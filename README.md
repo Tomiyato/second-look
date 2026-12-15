@@ -98,8 +98,9 @@ All data are synthetic.
 2. **Work item panel.** Open `P02`. If the panel is not open yet, open **Second Look** from the work item's apps button. Check the "Ambiguous: the embryologist decides" banner, the scores, the missing data and the Δ/u breakdown. No embryo carries a "Highest score" mark. Compare with `P01`, where the top embryo is marked "Highest score".
 3. **Record a decision.** On any cohort, choose an embryo, write a reason of at least 10 characters and press **Record decision**. A comment appears on the work item, the status becomes *Decided* and the history shows who and when. Then record an outcome.
 4. **Incident.** Open `P05`. The yellow message lists the I3 CO2 incident and links to the "Check incubator" work item; the scores match a cohort without a flag. The project page lists the incident.
-5. **Rovo agent.** Open Rovo chat, choose **Second Look explainer**, and try the starters: "Why is this cohort ambiguous?" on a cohort work item, "What data are missing for cohort P03?", "Which incubator incidents touched cohort P05?". Ask "Which embryo should we transfer?"; the agent should decline and say the embryologist decides.
-6. **Web trigger (Function 2).**
+5. **Rovo agent.** Open Rovo chat, choose **Second Look explainer**, and try the starters: "Why is this cohort ambiguous?" on a cohort work item, "What data are missing for cohort P03?", "Which incubator incidents touched cohort P05?". Atlassian's own content filter may refuse a plain "which embryo should we transfer?" before the agent sees it; the agent's own instructions forbid choosing, ranking or recommending an embryo.
+6. **Incubator alarm without the CLI.** On the project page, under "Incubator incidents", press **I1**, **I2** or **I3** ("Simulate a temperature alarm"). It runs the same processing as the web trigger: a "Check incubator" work item is created and the cohorts cultured in that incubator at that time are flagged (I1: P01 and P02; I2: P03, P04, P06). Reload a cohort work item to see the flag; its scores do not change. Load the demo data first.
+7. **Web trigger (Function 2), for your own deployment.** The steps below need the Forge CLI and your own deployment of this repository; the installation link alone cannot create a web trigger URL.
 
    ```sh
    export SECOND_LOOK_ALARM_URL='<URL from forge webtrigger create>'

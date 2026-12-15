@@ -8,7 +8,7 @@ import { asUser } from '@forge/api';
 import { kvsStore } from './adapters/store.js';
 import { jiraClient } from './adapters/jira.js';
 import {
-  projectOverview, cohortPanel, recordDecision, recordOutcome, loadDemoData,
+  projectOverview, cohortPanel, recordDecision, recordOutcome, loadDemoData, simulateAlarm,
 } from './lib/workflows.js';
 
 const resolver = new Resolver();
@@ -46,6 +46,10 @@ resolver.define('loadDemoData', guarded(async ({ context }) => ({
   ok: true,
   ...(await loadDemoData(deps(), projectFrom(context), context.accountId, new Date().toISOString())),
 })));
+
+resolver.define('simulateAlarm', guarded(async ({ context, payload }) => simulateAlarm(
+  deps(), projectFrom(context), payload?.incubatorId, Date.now(), new Date().toISOString(),
+)));
 
 resolver.define('getCohort', guarded(async ({ context }) => ({
   ok: true, ...(await cohortPanel(deps(), issueFrom(context))),

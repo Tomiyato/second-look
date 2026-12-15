@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   loadDemoData, processAlarm, projectOverview, recordDecision, recordOutcome, cohortPanel,
-  resolveCohort, agentExplain, agentList,
+  resolveCohort, agentExplain, agentList, simulateAlarm,
 } from '../src/lib/workflows.js';
 import { validateAlarm } from '../src/lib/incidents.js';
 import { DEMO_ALARM } from '../src/lib/demoData.js';
@@ -198,4 +198,30 @@ test('Rovo: same code in two projects asks for the work item key', async () => {
   await loadDemoData({ store, jira }, 'SL', 'acc-1', NOW);
   await loadDemoData({ store, jira }, 'IVF', 'acc-1', NOW);
   assert.match((await resolveCohort({ store, jira }, 'P01')).error, /Several work items/);
+});
+
+test('simulated alarm creates a check item, flags the cohorts of that incubator and never changes a score', async () => {
+  const store = fakeStore();
+  const jira = fakeJira();
+  await loadDemoData({ store, jira }, 'EL', 'acc-1', NOW);
+  const before = (await store.listCohorts()).map((c) => ({ code: c.code, embryos: c.embryos }));
+  const r = await simulateAlarm({ store, jira }, 'EL', 'I1', Date.UTC(2026, 11, 15, 10, 0, 0), NOW);
+  assert.equal(r.ok, true);
+  assert.equal(r.duplicate, false);
+  assert.deepEqual([...r.flagged].sort(), ['P01', 'P02']);
+  assert.ok(r.checkIssueKey);
+  const after = (await store.listCohorts()).map((c) => ({ code: c.code, embryos: c.embryos }));
+  assert.deepEqual(after, before);
+  // a different time is a new event, not a duplicate
+  const r2 = await simulateAlarm({ store, jira }, 'EL', 'I1', Date.UTC(2026, 11, 15, 10, 5, 0), NOW);
+  assert.equal(r2.duplicate, false);
+  assert.notEqual(r2.checkIssueKey, r.checkIssueKey);
+});
+
+test('simulated alarm rejects an unknown incubator and a missing project', async () => {
+  const store = fakeStore();
+  const jira = fakeJira();
+  assert.equal((await simulateAlarm({ store, jira }, 'EL', 'I9', 0, NOW)).ok, false);
+  assert.equal((await simulateAlarm({ store, jira }, '', 'I1', 0, NOW)).ok, false);
+  assert.equal(jira.issues.size, 0);
 });
