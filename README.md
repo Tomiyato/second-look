@@ -139,3 +139,7 @@ forge lint                       # needs forge login
 - Cohort data can only be created by **Load demo data**. There is no form or import for your own cohorts.
 - Concurrent edits to the same cohort are last-write-wins. History keeps the latest 200 entries.
 - The app has not been deployed to a Jira site; see the build report for what was and was not checked.
+
+## License
+
+MIT, see `LICENSE`. This is a research prototype with synthetic data and is not for clinical use.
