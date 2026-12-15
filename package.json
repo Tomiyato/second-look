@@ -1,0 +1,20 @@
+{
+  "name": "second-look",
+  "version": "0.1.0",
+  "description": "Second Look: embryo board and incubator incidents for an IVF lab (Atlassian Forge, Jira). Research prototype, not for clinical use.",
+  "private": true,
+  "license": "MIT",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.2.0"
+  }
+}

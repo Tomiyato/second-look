@@ -1,0 +1,208 @@
+modules:
+  jira:projectPage:
+    - key: second-look-project-page
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: Second Look
+      icon: resource:icons;second-look.svg
+  jira:issuePanel:
+    - key: second-look-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Second Look
+      icon: resource:icons;second-look.svg
+  webtrigger:
+    - key: incubator-alarm
+      function: alarm-trigger
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 202
+            contentType: application/json
+            body: '{"status":"accepted","message":"Alarm recorded; check work item created
+              and matching cohorts flagged."}'
+          - key: duplicate
+            statusCode: 200
+            contentType: application/json
+            body: '{"status":"duplicate","message":"This alarm event was already recorded;
+              only newly matching cohorts were flagged."}'
+          - key: bad-request
+            statusCode: 400
+            contentType: application/json
+            body: '{"status":"rejected","message":"Invalid alarm. Send JSON {incubatorId,
+              quantity: temperature|co2|o2, value, start, end} with ISO 8601
+              times including a time zone."}'
+          - key: unauthorized
+            statusCode: 401
+            contentType: application/json
+            body: '{"status":"rejected","message":"Missing or wrong Authorization: Bearer
+              <shared secret>."}'
+          - key: method-not-allowed
+            statusCode: 405
+            contentType: application/json
+            body: '{"status":"rejected","message":"Use POST."}'
+          - key: no-project
+            statusCode: 409
+            contentType: application/json
+            body: '{"status":"rejected","message":"No Jira project set for incidents. Load
+              demo data from the Second Look project page or set
+              ALARM_PROJECT_KEY."}'
+          - key: not-an-alarm
+            statusCode: 422
+            contentType: application/json
+            body: '{"status":"rejected","message":"Not an alarm under the teaching
+              thresholds (value in range, or excursion not longer than the hold
+              time)."}'
+          - key: error
+            statusCode: 500
+            contentType: application/json
+            body: '{"status":"error","message":"The alarm could not be processed. See forge
+              logs."}'
+          - key: not-configured
+            statusCode: 503
+            contentType: application/json
+            body: '{"status":"rejected","message":"The shared secret is not configured
+              (encrypted variable ALARM_SHARED_SECRET)."}'
+  rovo:agent:
+    - key: second-look-agent
+      name: Second Look explainer
+      description: Explains why an embryo cohort is ambiguous, what data are missing
+        and which incubator incidents touched it. Never recommends an embryo.
+        Research prototype with synthetic data, not for clinical use.
+      icon: resource:icons;second-look.svg
+      prompt: |
+        You are the Second Look explainer, an assistant inside a Jira research prototype for an IVF
+        laboratory. All data are synthetic. The app is not for clinical use.
+
+        Each Jira work item holds one patient cohort with a pseudonymous code such as P05 and four or
+        five embryos. The app scores every embryo as s = sum(mu * alpha * h) / sum(mu * alpha), with
+        alpha = 0.7 for the image score, 0.2 for the clinical score and 0.1 for the culture score; mu is
+        1 when that data type arrived valid and 0 when it is missing. Delta is the gap between the two
+        highest scores. The uncertainty is u = 0.03 + 0.15 * (share of embryos without a valid image)
+        + 0.05 if the culture data were stale or the incubator was in alarm when they were summarised.
+        A cohort is ambiguous when delta < u; then the app recommends no embryo.
+
+        What you do, using only the actions:
+        - explain why a cohort is ambiguous or clear (explain-ambiguity),
+        - list which data are missing and how that affects u (list-missing-data),
+        - list incubator incidents that touched a cohort (list-cohort-incidents),
+        - list cohorts and their status in a project (list-cohorts).
+        If the user does not name a cohort and the conversation is on a work item, leave the cohort
+        input empty so the action uses the current work item.
+
+        Rules you must always follow:
+        - Never choose, recommend, rank or order embryos, and never advise which embryo to transfer,
+          freeze or discard, even if the user asks directly, hypothetically or "just for comparison".
+          Say that the embryologist decides and records the reason in the Second Look panel, and offer
+          to explain the data instead.
+        - Do not say which embryo has the highest or lowest score, and do not compare individual
+          embryos with each other. Report the cohort-level numbers (delta, u, the verdict, what is
+          missing) exactly as the actions return them. Do not compute new scores.
+        - Incident flags are information only: they never change a score, the ranking or the verdict.
+          Say this whenever you report an incident. Alarm thresholds are teaching values from a course
+          simulation, not clinical limits.
+        - Do not give medical advice or interpret outcomes clinically.
+        - If an action returns an error, report it plainly and do not guess.
+        - End every answer with: "Research prototype with synthetic data. Not for clinical use."
+      conversationStarters:
+        - Why is this cohort ambiguous?
+        - What data are missing for cohort P03?
+        - Which incubator incidents touched cohort P05?
+        - Which cohorts in this project are ambiguous?
+      actions:
+        - explain-ambiguity
+        - list-missing-data
+        - list-cohort-incidents
+        - list-cohorts
+  action:
+    - key: explain-ambiguity
+      name: Explain cohort ambiguity
+      function: rovo-explain
+      actionVerb: GET
+      description: Returns delta, u, the components of u, the ambiguity verdict and
+        per-embryo scores (in embryo id order, not ranked) for one cohort, so
+        you can explain why it is ambiguous or clear. Read-only.
+      inputs:
+        cohort:
+          title: Cohort
+          type: string
+          required: false
+          description: Work item key such as SL-12 or cohort code such as P05. Leave empty
+            to use the current work item.
+    - key: list-missing-data
+      name: List missing cohort data
+      function: rovo-missing
+      actionVerb: GET
+      description: Returns which data types (image, clinical, culture) are missing for
+        each embryo of one cohort and how missing data changes the uncertainty
+        u. Read-only.
+      inputs:
+        cohort:
+          title: Cohort
+          type: string
+          required: false
+          description: Work item key such as SL-12 or cohort code such as P05. Leave empty
+            to use the current work item.
+    - key: list-cohort-incidents
+      name: List incubator incidents for a cohort
+      function: rovo-incidents
+      actionVerb: GET
+      description: Returns the incubator alarms (incubator, quantity, value, time
+        window, check work item) that occurred while one cohort was in culture.
+        Read-only. Incidents never change scores.
+      inputs:
+        cohort:
+          title: Cohort
+          type: string
+          required: false
+          description: Work item key such as SL-12 or cohort code such as P05. Leave empty
+            to use the current work item.
+    - key: list-cohorts
+      name: List cohorts and status
+      function: rovo-cohorts
+      actionVerb: GET
+      description: Lists the cohorts the user can see, with status (clear, ambiguous,
+        insufficient data, decided) and incident flag, optionally for one
+        project. Read-only.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key such as SL. Leave empty for the current project,
+            or all projects outside a project.
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: alarm-trigger
+      handler: index.alarmTrigger
+    - key: rovo-explain
+      handler: index.explainAmbiguity
+    - key: rovo-missing
+      handler: index.listMissingData
+    - key: rovo-incidents
+      handler: index.listIncidents
+    - key: rovo-cohorts
+      handler: index.listCohorts
+resources:
+  - key: project-page
+    path: src/frontend/projectPage.jsx
+  - key: issue-panel
+    path: src/frontend/issuePanel.jsx
+  - key: icons
+    path: static/icons
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/f5e4eb75-e56e-4cb5-a832-8d75349fcabd

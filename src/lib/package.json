@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "private": true,
+  "description": "Pure modules (no Forge imports). ESM so that node --test loads them without reparsing."
+}
